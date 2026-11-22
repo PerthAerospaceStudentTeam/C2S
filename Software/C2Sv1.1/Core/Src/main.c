@@ -302,7 +302,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLM = 3;
   RCC_OscInitStruct.PLL.PLLN = 70;
   RCC_OscInitStruct.PLL.PLLP = 2;
-  RCC_OscInitStruct.PLL.PLLQ = 2;
+  RCC_OscInitStruct.PLL.PLLQ = 14;
   RCC_OscInitStruct.PLL.PLLR = 2;
   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
@@ -916,8 +916,9 @@ void housekeepingTask(void *argument)
   /* USER CODE BEGIN housekeepingTask */
 
 	#define TASK_TIMEOUT 200u
-	#define VOLTAGE_ERROR_THRESH_MV 4500u 					// 4.5 Volts
-	#define MICROSD_TIME_PERIOD_MS (300*configTICK_RATE_HZ)	// 5 Minute(s)
+	#define VOLTAGE_ERROR_THRESH_MV 4500u 						// 4.5 Volts
+	#define MICROSD_TIMEOUT_PERIOD_MS (300*configTICK_RATE_HZ)	// 5 Minute(s)
+	#define FISH_TIMEOUT_PERIOD_MS (30*configTICK_RATE_HZ)		// 10 Second(s) (FISH sends every 10s)
 
 	// Create the first CSA log file
 	uint8_t status = 0;
@@ -928,7 +929,7 @@ void housekeepingTask(void *argument)
 	 * status[3] = microSD Create File Error
 	 * status[4] = microSD Init Error
 	 * status[5] = microSD Append Error
-	 * status[6] = NIL
+	 * status[6] = FISH Heartbeat Error
 	 * status[7] = NIL
 	 */
 	char filename[32];
@@ -943,7 +944,8 @@ void housekeepingTask(void *argument)
 	if (microsd_create_indexed_file(filename) != HAL_OK) status |= 0x08;
 	if (microsd_init_file(filename) != HAL_OK) status |= 0x10;
 
-	uint32_t prev_time = xTaskGetTickCount();
+	uint32_t prev_time_sd = xTaskGetTickCount();
+	uint32_t prev_time_fish = xTaskGetTickCount();
 
 	/*
 	 * Each subprocess within the for(;;) loop can take a different number of ticks between each run.
@@ -979,22 +981,37 @@ void housekeepingTask(void *argument)
 
 		// --- WRITE TO DATA TO MICROSD ---
 
-		// Start a new log file every MICROSD_TIME_PERIOD_MS
-		if (xTaskGetTickCount() > (prev_time + MICROSD_TIME_PERIOD_MS))
+		// Start a new log file every MICROSD_TIMEOUT_PERIOD_MS
+		if (xTaskGetTickCount() > (prev_time_sd + MICROSD_TIMEOUT_PERIOD_MS))
 		{
 		  if (microsd_create_indexed_file(filename) != HAL_OK) status |= 0x08;
 		  if (microsd_init_file(filename) != HAL_OK) status |= 0x10;
-		  prev_time = xTaskGetTickCount();
+		  prev_time_sd = xTaskGetTickCount();
+
+		  // Check whether FISH connection is still good
+		  extern uint8_t rec_heartbeat;
+		  if (rec_heartbeat) status |= 0x40;
+		  rec_heartbeat = 1; // Clear flag
 		}
 		// Append row of data to file
 		if (microsd_append_file(filename, csa, status, g_imaging_req) != HAL_OK) status |= 0x20;
 
+		// Check whether FISH connection is still good
+		extern uint8_t rec_heartbeat;
+		if (rec_heartbeat) status |= 0x40; // Has to be outside otherwise no error before first check
+		if (xTaskGetTickCount() > (prev_time_fish + FISH_TIMEOUT_PERIOD_MS))
+		{
+		  rec_heartbeat = 1; // Clear flag
+		  prev_time_fish = xTaskGetTickCount();
+		}
+
 		// --- UPDATE RGB LED ---
 		#if LED_MODE == LED_ENABLE
 			if (status & 0x01) RGB_Error_Fatal(); 				// Voltage too low
-			else if ((status & 0x02) >> 1) RGB_Error_Camera();	// Camera unresponsive
+			else if ((status & 0x02) > 0) RGB_Error_Camera();	// Camera unresponsive
 			else if ((status & 0x3C) > 0) RGB_Error_microSD();	// microSD unresponsive
-			else RGB_Nominal();
+			else if ((status & 0x40) > 0) RGB_Nominal();		// FISH unresponsive
+			else RGB_NominalPaired();
 		#endif
 
 		osDelay(TASK_TIMEOUT);

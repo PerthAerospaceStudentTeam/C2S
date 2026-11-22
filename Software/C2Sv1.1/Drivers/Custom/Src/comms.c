@@ -78,7 +78,11 @@ static void req_image(const icd_packet_t *pkt)
 	// Populate Image Request Queue with Data from FISH Request
 	g_imaging_req.buf = g_imaging_req.buf + 1;	// Add image to queue
 	g_imaging_req.src = IMG_SRC_FISH;			// Requested from FISH
-	g_imaging_req.timestamp = pkt->data;		// Timestamp that FISH requested at
+	// Timestamp that FISH requested at
+	g_imaging_req.timestamp = 	((uint32_t)pkt->data[0] << 24) |
+								((uint32_t)pkt->data[1] << 16) |
+								((uint32_t)pkt->data[2] << 8)  |
+								(uint32_t)pkt->data[3];
 }
 
 /**
@@ -86,6 +90,7 @@ static void req_image(const icd_packet_t *pkt)
  *
  * @param *pkt Pointer to the received packet.
  */
+uint8_t rec_heartbeat = 1; // Whether C2S has a connection with FISH
 static void handle(const icd_packet_t *pkt)
 {
 	if (pkt->has_addr && pkt->recipient != ICD_NODE_C2S) {
@@ -100,6 +105,7 @@ static void handle(const icd_packet_t *pkt)
 
 	} else if (pkt->id == ICD_ID_REQUEST && pkt->type == ICD_TYPE_HEARTBEAT) {
 
+		rec_heartbeat = 0;
 		send_heartbeat();
 
 	} else if (pkt->id == ICD_ID_ACK) {

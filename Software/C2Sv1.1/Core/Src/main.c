@@ -302,7 +302,7 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.PLL.PLLM = 3;
   RCC_OscInitStruct.PLL.PLLN = 70;
   RCC_OscInitStruct.PLL.PLLP = 2;
-  RCC_OscInitStruct.PLL.PLLQ = 14;
+  RCC_OscInitStruct.PLL.PLLQ = 4;
   RCC_OscInitStruct.PLL.PLLR = 2;
   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
@@ -347,10 +347,10 @@ void PeriphCommonClock_Config(void)
   /** Initializes the peripherals clock
   */
   PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FMC|RCC_PERIPHCLK_USB
-                              |RCC_PERIPHCLK_I2C1|RCC_PERIPHCLK_SDMMC;
+                              |RCC_PERIPHCLK_I2C1|RCC_PERIPHCLK_SPI3;
   PeriphClkInitStruct.PLL2.PLL2M = 2;
-  PeriphClkInitStruct.PLL2.PLL2N = 11;
-  PeriphClkInitStruct.PLL2.PLL2P = 1;
+  PeriphClkInitStruct.PLL2.PLL2N = 20;
+  PeriphClkInitStruct.PLL2.PLL2P = 96;
   PeriphClkInitStruct.PLL2.PLL2Q = 1;
   PeriphClkInitStruct.PLL2.PLL2R = 1;
   PeriphClkInitStruct.PLL2.PLL2RGE = RCC_PLL2VCIRANGE_3;
@@ -365,7 +365,7 @@ void PeriphCommonClock_Config(void)
   PeriphClkInitStruct.PLL3.PLL3VCOSEL = RCC_PLL3VCOWIDE;
   PeriphClkInitStruct.PLL3.PLL3FRACN = 0;
   PeriphClkInitStruct.FmcClockSelection = RCC_FMCCLKSOURCE_PLL2;
-  PeriphClkInitStruct.SdmmcClockSelection = RCC_SDMMCCLKSOURCE_PLL2;
+  PeriphClkInitStruct.Spi123ClockSelection = RCC_SPI123CLKSOURCE_PLL2;
   PeriphClkInitStruct.I2c123ClockSelection = RCC_I2C123CLKSOURCE_PLL3;
   PeriphClkInitStruct.UsbClockSelection = RCC_USBCLKSOURCE_PLL3;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
@@ -945,7 +945,7 @@ void housekeepingTask(void *argument)
 	if (microsd_init_file(filename) != HAL_OK) status |= 0x10;
 
 	uint32_t prev_time_sd = xTaskGetTickCount();
-	uint32_t prev_time_fish = xTaskGetTickCount();
+	uint32_t prev_time_fish = xTaskGetTickCount() - FISH_TIMEOUT_PERIOD_MS;
 
 	/*
 	 * Each subprocess within the for(;;) loop can take a different number of ticks between each run.
@@ -987,22 +987,20 @@ void housekeepingTask(void *argument)
 		  if (microsd_create_indexed_file(filename) != HAL_OK) status |= 0x08;
 		  if (microsd_init_file(filename) != HAL_OK) status |= 0x10;
 		  prev_time_sd = xTaskGetTickCount();
-
-		  // Check whether FISH connection is still good
-		  extern uint8_t rec_heartbeat;
-		  if (rec_heartbeat) status |= 0x40;
-		  rec_heartbeat = 1; // Clear flag
 		}
 		// Append row of data to file
 		if (microsd_append_file(filename, csa, status, g_imaging_req) != HAL_OK) status |= 0x20;
 
 		// Check whether FISH connection is still good
 		extern uint8_t rec_heartbeat;
-		if (rec_heartbeat) status |= 0x40; // Has to be outside otherwise no error before first check
-		if (xTaskGetTickCount() > (prev_time_fish + FISH_TIMEOUT_PERIOD_MS))
+		if (!rec_heartbeat)
 		{
-		  rec_heartbeat = 1; // Clear flag
-		  prev_time_fish = xTaskGetTickCount();
+			prev_time_fish = xTaskGetTickCount();
+		}
+		else if (xTaskGetTickCount() > (prev_time_fish + FISH_TIMEOUT_PERIOD_MS))
+		{
+			rec_heartbeat = 1;
+			status |= 0x40;
 		}
 
 		// --- UPDATE RGB LED ---

@@ -47,6 +47,7 @@
 !/Software/C2Sv*/Core/Src/
 /Software/C2Sv*/Core/Src/*
 !/Software/C2Sv*/Core/Src/main.c
+!/Software/C2Sv*/Core/Src/syscalls.c
 !/Software/C2Sv*/Core/Src/app_threadx.c
 !/Software/C2Sv*/Core/Src/stm32u5xx_it.c
 !/Software/C2Sv*/Core/Src/stm32h7xx_it.c

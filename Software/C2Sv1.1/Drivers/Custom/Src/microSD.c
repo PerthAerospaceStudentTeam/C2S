@@ -205,23 +205,6 @@ static void keep_newest(uint32_t id)
 }
 
 /**
- * @brief  Deletes the oldest image from the card and the list.
- *
- * Skips the oldest image if it is currently held open for reading.
- */
-static void evict_oldest(void)
-{
-	uint32_t i = (s_held && s_ids[0] == s_held_id) ? 1u : 0u;
-
-	char path[PATH_LEN];
-	img_path(path, s_ids[i]);
-	f_unlink(path);
-
-	memmove(&s_ids[i], &s_ids[i + 1u], (s_count - i - 1u) * sizeof(s_ids[0]));
-	s_count--;
-}
-
-/**
  * @brief  Creates the image directory and indexes existing images.
  *
  * @retval STORE_OK on success, STORE_ERR_FS otherwise
@@ -324,7 +307,7 @@ store_status_t img_store_commit(img_store_slot_t *slot)
 	osMutexAcquire(s_lock, osWaitForever);
 	s_ids[s_count++] = slot->id;
 	if (s_count > IMG_STORE_DEPTH) {
-		evict_oldest();
+		//evict_oldest();
 	}
 	osMutexRelease(s_lock);
 	return STORE_OK;

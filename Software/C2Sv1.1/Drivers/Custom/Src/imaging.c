@@ -27,8 +27,8 @@
 #define CAM_SETTLE_MS		300u
 #define CAM_FRAME_TIMEOUT	1000u
 
-#define CAM_AEC_VALUE		512u
-#define CAM_GAIN_VALUE		0xA0u
+#define CAM_AEC_VALUE		5u
+#define CAM_GAIN_VALUE		12u
 
 volatile imaging_stats_t g_imaging_stats;	// Running capture/store/encode counters
 volatile selftest_report_t g_img_selftest;	// Results of the last self-test

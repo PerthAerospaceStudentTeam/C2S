@@ -1085,7 +1085,7 @@ void imageHkReqTask(void *argument)
 		  g_imaging_req.src = IMG_SRC_C2S;					// Request source identifier (requested from C2S, not FISH)
 	  }
 
-	  osDelay(configTICK_RATE_HZ*10); // Wait 10s
+	  osDelay(configTICK_RATE_HZ*SLAVE_CAPTUE_PERIOD); // Wait
   }
   /* USER CODE END imageHkReqTask */
 }

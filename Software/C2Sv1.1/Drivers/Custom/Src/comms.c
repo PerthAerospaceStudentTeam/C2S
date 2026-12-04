@@ -79,10 +79,10 @@ static void req_image(const icd_packet_t *pkt)
 	g_imaging_req.buf = g_imaging_req.buf + 1;	// Add image to queue
 	g_imaging_req.src = IMG_SRC_FISH;			// Requested from FISH
 	// Timestamp that FISH requested at
-	g_imaging_req.timestamp = 	((uint32_t)pkt->data[0] << 24) |
-								((uint32_t)pkt->data[1] << 16) |
-								((uint32_t)pkt->data[2] << 8)  |
-								(uint32_t)pkt->data[3];
+	g_imaging_req.timestamp = (uint32_t)pkt->data[0]
+	                        | ((uint32_t)pkt->data[1] << 8)
+	                        | ((uint32_t)pkt->data[2] << 16)
+	                        | ((uint32_t)pkt->data[3] << 24);
 }
 
 /**

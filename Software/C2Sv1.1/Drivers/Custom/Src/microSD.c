@@ -125,7 +125,7 @@ HAL_StatusTypeDef microsd_append_file(char *filename, CSA_HandleTypeDef csa, uin
 
 	int n = f_printf(&file, "%lu,%u,%u,%u,%lu,%u,%lu\n",
 	                 (unsigned long)xTaskGetTickCount(),
-	                 (unsigned)(csa.bus_voltage / 4),
+	                 (unsigned)(csa.bus_voltage),
 	                 (unsigned)csa.power_mW,
 	                 (unsigned)sys_status,
 					 (unsigned)req.idx,
